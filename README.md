@@ -83,6 +83,10 @@ To this end, this provider supports the following extra specs schema:
             "type": "boolean",
             "description": "Disable automatic updates on the VM."
         },
+        "boot_timeout": {
+            "type": "integer",
+            "description": "Seconds to wait for the server to reach the ACTIVE state. Default is 120."
+        },
         "extra_packages": {
             "type": "array",
             "description": "Extra packages to install on the VM.",
@@ -125,6 +129,7 @@ An example extra specs json would look like this:
     "use_config_drive": false,
     "disable_updates": true,
     "enable_boot_debug": true,
+    "boot_timeout": 300,
     "extra_context": {
         "GolangDownloadURL": "https://go.dev/dl/go1.22.4.linux-amd64.tar.gz"
     },

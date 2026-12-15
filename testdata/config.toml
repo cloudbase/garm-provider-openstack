@@ -50,6 +50,13 @@ use_config_drive = false
 # This value can NOT be overwritten using extra_specs.
 disable_updates_on_boot = false
 
+# boot_timeout is the number of seconds to wait for a new server to reach the
+# ACTIVE state before giving up and deleting it. Large images can take longer
+# than the default to boot. Defaults to 120.
+#
+# This value can be overwritten using extra_specs.
+boot_timeout = 120
+
 # credentials holds information needed to connect to a cloud.
 #
 # This option can NOT be overwritten using extra_specs.

@@ -97,7 +97,7 @@ type OpenstackClient struct {
 }
 
 // CreateServerFromImage creates a new server from an image.
-func (o *OpenstackClient) CreateServerFromImage(ctx context.Context, createOpts servers.CreateOpts) (srv ServerWithExt, err error) {
+func (o *OpenstackClient) CreateServerFromImage(ctx context.Context, createOpts servers.CreateOpts, bootTimeout time.Duration) (srv ServerWithExt, err error) {
 	defer func() {
 		if err != nil {
 			if srv.ID != "" {
@@ -112,15 +112,15 @@ func (o *OpenstackClient) CreateServerFromImage(ctx context.Context, createOpts 
 		return srv, fmt.Errorf("failed to create server: %w", err)
 	}
 
-	if err := o.waitForStatus(ctx, srv.ID, "ACTIVE", 120); err != nil {
-		return srv, fmt.Errorf("server did not reach ACTIVE state after 120 seconds: %w", err)
+	if err := o.waitForStatus(ctx, srv.ID, "ACTIVE", bootTimeout); err != nil {
+		return srv, fmt.Errorf("server did not reach ACTIVE state after %d seconds: %w", int(bootTimeout.Seconds()), err)
 	}
 
 	return o.GetServer(ctx, srv.ID)
 }
 
 // CreateServerFromVolume creates a new server from a volume.
-func (o *OpenstackClient) CreateServerFromVolume(ctx context.Context, createOpts servers.CreateOpts, name string) (srv ServerWithExt, err error) {
+func (o *OpenstackClient) CreateServerFromVolume(ctx context.Context, createOpts servers.CreateOpts, name string, bootTimeout time.Duration) (srv ServerWithExt, err error) {
 	defer func() {
 		if err != nil {
 			if srv.ID != "" {
@@ -135,8 +135,8 @@ func (o *OpenstackClient) CreateServerFromVolume(ctx context.Context, createOpts
 		return srv, fmt.Errorf("failed to create server: %w", err)
 	}
 
-	if err := o.waitForStatus(ctx, srv.ID, "ACTIVE", 120); err != nil {
-		return srv, fmt.Errorf("server did not reach ACTIVE state after 120 seconds: %w", err)
+	if err := o.waitForStatus(ctx, srv.ID, "ACTIVE", bootTimeout); err != nil {
+		return srv, fmt.Errorf("server did not reach ACTIVE state after %d seconds: %w", int(bootTimeout.Seconds()), err)
 	}
 
 	return o.GetServer(ctx, srv.ID)
@@ -238,8 +238,8 @@ func (o *OpenstackClient) ListServers(ctx context.Context, poolID string) ([]Ser
 	return o.ListServersWithTags(ctx, tags)
 }
 
-func (o *OpenstackClient) waitForStatus(ctx context.Context, id, status string, secs int) error {
-	waitCtx, cancel := context.WithTimeout(ctx, time.Duration(secs)*time.Second)
+func (o *OpenstackClient) waitForStatus(ctx context.Context, id, status string, timeout time.Duration) error {
+	waitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	return waitFor(waitCtx, func(ctx context.Context) (bool, error) {
@@ -276,7 +276,7 @@ func (o *OpenstackClient) deleteServerByID(ctx context.Context, id string, waitF
 	}
 
 	if waitForDelete {
-		if err := o.waitForStatus(ctx, id, "DELETED", 120); err != nil {
+		if err := o.waitForStatus(ctx, id, "DELETED", 120*time.Second); err != nil {
 			return fmt.Errorf("failed to delete server: %w", err)
 		}
 	}

@@ -2,6 +2,7 @@ package config
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -100,4 +101,9 @@ func TestIsValidVisibility(t *testing.T) {
 			assert.Equal(t, tt.want, IsValidVisibility(tt.visibility))
 		})
 	}
+}
+
+func TestGetBootTimeout(t *testing.T) {
+	assert.Equal(t, 120*time.Second, (&Config{}).GetBootTimeout())
+	assert.Equal(t, 240*time.Second, (&Config{BootTimeout: 240}).GetBootTimeout())
 }

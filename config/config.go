@@ -17,11 +17,16 @@ package config
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/gophercloud/utils/v2/openstack/clientconfig"
 	"gopkg.in/yaml.v2"
 )
+
+// DefaultBootTimeout is how long the provider waits, by default, for a new
+// server to reach the ACTIVE state.
+const DefaultBootTimeout uint = 120
 
 // NewConfig returns a new Config
 func NewConfig(cfgFile string) (*Config, error) {
@@ -112,6 +117,22 @@ type Config struct {
 	//
 	// This value can be overwritten using extra_specs.
 	EnableBootDebug bool `toml:"enable_boot_debug"`
+
+	// BootTimeout is the number of seconds to wait for a new server to reach
+	// the ACTIVE state before giving up and deleting it. Large images can take
+	// longer than the default to boot. If not set, DefaultBootTimeout is used.
+	//
+	// This value can be overwritten using extra_specs.
+	BootTimeout uint `toml:"boot_timeout"`
+}
+
+// GetBootTimeout returns the configured boot timeout, or the default one if
+// none is set.
+func (c *Config) GetBootTimeout() time.Duration {
+	if c.BootTimeout == 0 {
+		return time.Duration(DefaultBootTimeout) * time.Second
+	}
+	return time.Duration(c.BootTimeout) * time.Second
 }
 
 func (c *Config) Validate() error {

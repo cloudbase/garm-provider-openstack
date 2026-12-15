@@ -17,6 +17,7 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/cloudbase/garm-provider-common/cloudconfig"
 	"github.com/cloudbase/garm-provider-common/params"
@@ -54,6 +55,7 @@ type extraSpecs struct {
 	EnableBootDebug    *bool    `json:"enable_boot_debug,omitempty" jsonschema:"description=Enable cloud-init debug mode. Adds 'set -x' into the cloud-init script."`
 	DisableUpdates     *bool    `json:"disable_updates,omitempty" jsonschema:"description=Disable automatic updates on the VM."`
 	ExtraPackages      []string `json:"extra_packages,omitempty" jsonschema:"description=Extra packages to install on the VM."`
+	BootTimeout        *uint    `json:"boot_timeout,omitempty" jsonschema:"description=Seconds to wait for the server to reach the ACTIVE state. Default is 120."`
 	// The Cloudconfig struct from common package
 	cloudconfig.CloudConfigSpec
 }
@@ -160,6 +162,7 @@ func NewMachineSpec(data params.BootstrapInstance, cfg *config.Config, controlle
 		BootstrapParams:    data,
 		Properties:         getProperties(data, controllerID),
 		ExtraPackages:      extraSpec.ExtraPackages,
+		BootTimeout:        cfg.GetBootTimeout(),
 	}
 	spec.MergeExtraSpecs(extraSpec)
 
@@ -183,6 +186,7 @@ type machineSpec struct {
 	Image              string
 	DisableUpdates     bool
 	ExtraPackages      []string
+	BootTimeout        time.Duration
 	Tools              params.RunnerApplicationDownload
 	Tags               []string
 	Properties         map[string]string
@@ -275,6 +279,10 @@ func (m *machineSpec) MergeExtraSpecs(spec extraSpecs) {
 
 	if spec.DisableUpdates != nil {
 		m.DisableUpdates = *spec.DisableUpdates
+	}
+
+	if spec.BootTimeout != nil && *spec.BootTimeout > 0 {
+		m.BootTimeout = time.Duration(*spec.BootTimeout) * time.Second
 	}
 
 	// an empty visibility in the extra specs should not override the
