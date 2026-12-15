@@ -17,6 +17,7 @@ package provider
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/cloudbase/garm-provider-common/cloudconfig"
 	"github.com/cloudbase/garm-provider-common/params"
@@ -75,6 +76,25 @@ func Test_machineSpec_MergeExtraSpecs(t *testing.T) {
 			}
 			m.MergeExtraSpecs(extraSpecs)
 			assert.Equal(t, tt.wantVisibility, m.ImageVisibility)
+		})
+	}
+}
+
+func Test_machineSpec_MergeExtraSpecsBootTimeout(t *testing.T) {
+	tests := []struct {
+		name            string
+		extraSpecsValue *uint
+		want            time.Duration
+	}{
+		{name: "not set, keeps config", extraSpecsValue: nil, want: 120 * time.Second},
+		{name: "zero, keeps config", extraSpecsValue: Ptr(uint(0)), want: 120 * time.Second},
+		{name: "overwrite", extraSpecsValue: Ptr(uint(240)), want: 240 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := &machineSpec{BootTimeout: 120 * time.Second}
+			m.MergeExtraSpecs(extraSpecs{BootTimeout: tt.extraSpecsValue})
+			assert.Equal(t, tt.want, m.BootTimeout)
 		})
 	}
 }
@@ -524,7 +544,8 @@ func TestNewMachineSpec(t *testing.T) {
 			"boot_from_volume": true,
 			"boot_disk_size": 150,
 			"use_config_drive": false,
-			"enable_boot_debug": false
+			"enable_boot_debug": false,
+			"boot_timeout": 240
 		}`),
 		PoolID: "test-pool",
 	}
@@ -532,6 +553,7 @@ func TestNewMachineSpec(t *testing.T) {
 		return data.Tools[0], nil
 	}
 	expectedOutput := &machineSpec{
+		BootTimeout:        240 * time.Second,
 		StorageBackend:     "cinder_nvme",
 		SecurityGroups:     []string{"allow_ssh", "allow_web"},
 		AllowedImageOwners: []string{"123456"},

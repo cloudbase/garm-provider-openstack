@@ -171,7 +171,7 @@ func (a *openstackProvider) CreateInstance(ctx context.Context, bootstrapParams 
 
 	var srv client.ServerWithExt
 	if !spec.BootFromVolume {
-		srv, err = a.cli.CreateServerFromImage(ctx, srvCreateOpts)
+		srv, err = a.cli.CreateServerFromImage(ctx, srvCreateOpts, spec.BootTimeout)
 		if err != nil {
 			return params.ProviderInstance{}, fmt.Errorf("failed to create server: %w", err)
 		}
@@ -180,7 +180,7 @@ func (a *openstackProvider) CreateInstance(ctx context.Context, bootstrapParams 
 		if err != nil {
 			return params.ProviderInstance{}, fmt.Errorf("failed to get boot from volume create options: %w", err)
 		}
-		srv, err = a.cli.CreateServerFromVolume(ctx, createOption, spec.BootstrapParams.Name)
+		srv, err = a.cli.CreateServerFromVolume(ctx, createOption, spec.BootstrapParams.Name, spec.BootTimeout)
 		if err != nil {
 			return params.ProviderInstance{}, fmt.Errorf("failed to create server: %w", err)
 		}

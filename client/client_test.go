@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
@@ -88,7 +89,7 @@ func TestCreateServerFromImage(t *testing.T) {
 		},
 	}
 
-	server, err := osClient.CreateServerFromImage(context.Background(), createOpts)
+	server, err := osClient.CreateServerFromImage(context.Background(), createOpts, 120*time.Second)
 
 	assert.NoError(t, err)
 	assert.Equal(t, server, expectedServer)
@@ -120,7 +121,7 @@ func TestCreateServerFromImageFailed(t *testing.T) {
 
 	expectedServer := ServerWithExt{}
 
-	server, err := osClient.CreateServerFromImage(context.Background(), createOpts)
+	server, err := osClient.CreateServerFromImage(context.Background(), createOpts, 120*time.Second)
 
 	assert.ErrorContains(t, err, "failed to create server")
 	assert.Equal(t, server, expectedServer)
@@ -170,10 +171,51 @@ func TestCreateServerFromImageCleansUpAfterCancellation(t *testing.T) {
 		Name:      "test-server",
 		ImageRef:  "aee1d242-730f-431f-88c1-87630c0f07ba",
 		FlavorRef: "flavor-uuid",
-	})
+	}, 120*time.Second)
 	assert.Error(t, err)
 
 	assert.True(t, deleted.Load(), "server was not deleted after caller cancellation")
+}
+
+func TestCreateServerFromImageBootTimeout(t *testing.T) {
+	fakeServer := testhelper.SetupHTTP()
+	defer fakeServer.Teardown()
+
+	const serverID = "d9072956-1560-487c-97f2-18bdf65ec749"
+	var deleted atomic.Bool
+
+	fakeServer.Mux.HandleFunc("/servers", func(w http.ResponseWriter, r *http.Request) {
+		testhelper.TestMethod(t, r, http.MethodPost)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprintf(w, `{"server":{"id":%q}}`, serverID)
+	})
+	fakeServer.Mux.HandleFunc("/servers/"+serverID, func(w http.ResponseWriter, r *http.Request) {
+		testhelper.TestMethod(t, r, http.MethodGet)
+		if deleted.Load() {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"server":{"id":%q,"status":"BUILD","tags":["garm-controller-id=my-controller-id"]}}`, serverID)
+	})
+	fakeServer.Mux.HandleFunc("/servers/"+serverID+"/action", func(w http.ResponseWriter, r *http.Request) {
+		testhelper.TestMethod(t, r, http.MethodPost)
+		deleted.Store(true)
+		w.WriteHeader(http.StatusAccepted)
+	})
+
+	osClient := &OpenstackClient{
+		compute:      client.ServiceClient(fakeServer),
+		controllerID: "my-controller-id",
+	}
+	_, err := osClient.CreateServerFromImage(context.Background(), servers.CreateOpts{
+		Name:      "test-server",
+		ImageRef:  "aee1d242-730f-431f-88c1-87630c0f07ba",
+		FlavorRef: "flavor-uuid",
+	}, time.Second)
+	assert.ErrorContains(t, err, "server did not reach ACTIVE state after 1 seconds")
+	assert.True(t, deleted.Load(), "server was not deleted after the boot timeout")
 }
 
 func TestCreateServerFromVolume(t *testing.T) {
@@ -241,7 +283,7 @@ func TestCreateServerFromVolume(t *testing.T) {
 		},
 	}
 
-	server, err := osClient.CreateServerFromVolume(context.Background(), createOpts, "test-server")
+	server, err := osClient.CreateServerFromVolume(context.Background(), createOpts, "test-server", 120*time.Second)
 	assert.NoError(t, err)
 	assert.Equal(t, expectedServer, server)
 }
@@ -302,7 +344,7 @@ func TestCreateServerFromVolumeFailed(t *testing.T) {
 		},
 	}
 
-	server, err := osClient.CreateServerFromVolume(context.Background(), createOpts, "test-server")
+	server, err := osClient.CreateServerFromVolume(context.Background(), createOpts, "test-server", 120*time.Second)
 	assert.ErrorContains(t, err, "server did not reach ACTIVE state after 120 seconds")
 	assert.Equal(t, expectedServer, server)
 }

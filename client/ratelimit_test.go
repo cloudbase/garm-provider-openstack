@@ -205,7 +205,7 @@ func TestCreateServerRetriesRateLimits(t *testing.T) {
 	configureRateLimitRetries(compute.ProviderClient)
 	osClient := &OpenstackClient{compute: compute, controllerID: "test-controller"}
 
-	srv, err := osClient.CreateServerFromImage(context.Background(), servers.CreateOpts{Name: "test-server", ImageRef: "image", FlavorRef: "flavor"})
+	srv, err := osClient.CreateServerFromImage(context.Background(), servers.CreateOpts{Name: "test-server", ImageRef: "image", FlavorRef: "flavor"}, 120*time.Second)
 	assert.NoError(t, err)
 	assert.Equal(t, rateLimitedServerID, srv.ID)
 	assert.Equal(t, int32(2), creates.Load())
